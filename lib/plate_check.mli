@@ -23,3 +23,19 @@ val check :
   Session.t ->
   string ->
   result
+
+val try_check :
+  ?plate_type:int ->
+  ?vehicle_type:int ->
+  ?max_retries:int ->
+  Session.t ->
+  string ->
+  (result, string) Stdlib.result
+(** Wraps [check] with retry-on-parse-failure. On each failure, drops session
+    state (cookies + hidden fields) and retries. Returns Error after
+    [max_retries] consecutive failures. *)
+
+val full_reset :
+  ?plate_type:int -> ?vehicle_type:int -> Session.t -> unit
+(** Drop everything (cookies, hidden fields), GET fresh, re-do
+    type+vehicle setup. Use periodically during long scans. *)

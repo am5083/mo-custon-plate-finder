@@ -134,9 +134,26 @@ let test_variations_pipeline () =
   Alcotest.(check bool) "includes seed" true (List.mem "DAVE" v)
 
 let test_variations_cap () =
-  (* Long seed with many leet substitutions should not explode *)
-  let v = Variations.from_seed "AEIOUST" in
-  Alcotest.(check bool) "bounded output" true (List.length v < 1000)
+  (* Cap should be respected even with very prolific seeds. *)
+  let v = Variations.from_seed ~max_candidates:500 "AEIOUST" in
+  Alcotest.(check bool) "respects cap" true (List.length v <= 500)
+
+let test_variations_aggressive () =
+  (* AHMED used to produce ~15 candidates; now should be far more. *)
+  let v = Variations.from_seed "AHMED" in
+  Alcotest.(check bool) "produces hundreds at minimum" true
+    (List.length v >= 1000);
+  Alcotest.(check bool) "all valid" true
+    (List.for_all
+       (fun s ->
+         let n = String.length s in
+         n >= 1 && n <= 7
+         && String.for_all
+              (fun c ->
+                (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+              s)
+       v);
+  Alcotest.(check bool) "deduplicated" true (List.sort_uniq compare v = v)
 
 let test_cache_roundtrip () =
   let path = Filename.temp_file "plate-cache-" ".sqlite" in
@@ -189,7 +206,8 @@ let () =
           Alcotest.test_case "leet" `Quick test_variations_leet;
           Alcotest.test_case "vowel_drop" `Quick test_variations_vowel_drop;
           Alcotest.test_case "pipeline" `Quick test_variations_pipeline;
-          Alcotest.test_case "no explosion" `Quick test_variations_cap;
+          Alcotest.test_case "respects cap" `Quick test_variations_cap;
+          Alcotest.test_case "aggressive" `Quick test_variations_aggressive;
         ] );
       ( "cache",
         [ Alcotest.test_case "roundtrip+ttl" `Quick test_cache_roundtrip ] );

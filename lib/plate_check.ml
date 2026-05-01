@@ -69,13 +69,7 @@ let setup ~plate_type ~vehicle_type session =
   in
   ()
 
-let check ?(plate_type = default_plate_type)
-    ?(vehicle_type = default_vehicle_type) session raw_plate =
-  let plate =
-    match validate_plate raw_plate with
-    | Ok p -> p
-    | Error e -> invalid_arg e
-  in
+let check_once ~plate_type ~vehicle_type session plate =
   let cur =
     match Session.state session with
     | Some s -> s
@@ -106,3 +100,42 @@ let check ?(plate_type = default_plate_type)
           "no availability label in response (form likely reset or blocked)"
   in
   { plate; plate_type; vehicle_type; availability; checked_at = Unix.time () }
+
+let full_reset ?(plate_type = default_plate_type)
+    ?(vehicle_type = default_vehicle_type) session =
+  Session.cookies_clear session;
+  Session.clear_state session;
+  let _ = Session.refresh session in
+  setup ~plate_type ~vehicle_type session
+
+let check ?(plate_type = default_plate_type)
+    ?(vehicle_type = default_vehicle_type) session raw_plate =
+  let plate =
+    match validate_plate raw_plate with
+    | Ok p -> p
+    | Error e -> invalid_arg e
+  in
+  check_once ~plate_type ~vehicle_type session plate
+
+let try_check ?(plate_type = default_plate_type)
+    ?(vehicle_type = default_vehicle_type) ?(max_retries = 2) session raw_plate
+    =
+  match validate_plate raw_plate with
+  | Error e -> Error e
+  | Ok plate ->
+      let rec attempt n last_err =
+        if n > max_retries then Error last_err
+        else
+          match
+            try Ok (check_once ~plate_type ~vehicle_type session plate)
+            with Failure msg -> Error msg
+          with
+          | Ok r -> Ok r
+          | Error msg ->
+              (* On any HTTP/parse failure, blow away session state and try
+                 again from scratch. *)
+              (try full_reset ~plate_type ~vehicle_type session
+               with _ -> ());
+              attempt (n + 1) msg
+      in
+      attempt 0 "no attempt made"

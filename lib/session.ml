@@ -12,6 +12,7 @@ type t = {
   mutable last_state : Form_parser.form_state option;
   mutable last_request_at : float;
   rate_delay : float;
+  jitter : float;
   user_agent : string;
   clock : float Eio.Time.clock_ty Eio.Std.r;
 }
@@ -29,9 +30,10 @@ let make_https authenticator =
     in
     Tls_eio.client_of_flow ?host tls_config raw
 
-let create ~sw ~env ?(rate_delay_ms = 1500) ?(user_agent = default_user_agent)
-    ~base_uri () =
+let create ~sw ~env ?(rate_delay_ms = 750) ?(jitter_ms = 250)
+    ?(user_agent = default_user_agent) ~base_uri () =
   Mirage_crypto_rng_unix.use_default ();
+  Random.self_init ();
   let authenticator =
     match Ca_certs.authenticator () with
     | Ok a -> a
@@ -50,12 +52,19 @@ let create ~sw ~env ?(rate_delay_ms = 1500) ?(user_agent = default_user_agent)
     last_state = None;
     last_request_at = 0.0;
     rate_delay = float_of_int rate_delay_ms /. 1000.0;
+    jitter = float_of_int (max 0 jitter_ms) /. 1000.0;
     user_agent;
     clock = Eio.Stdenv.clock env;
   }
 
 let state t = t.last_state
 let cookie_count t = Hashtbl.length t.cookies
+
+let clear_state t =
+  t.hidden <- None;
+  t.last_state <- None
+
+let cookies_clear t = Hashtbl.clear t.cookies
 
 (* Parse a Set-Cookie value, returning (name, value). Attributes (Path, Domain,
    etc.) are dropped — we use a flat per-session jar since we only talk to one
@@ -111,7 +120,8 @@ let common_headers t =
 
 let throttle t =
   let now = Eio.Time.now t.clock in
-  let earliest = t.last_request_at +. t.rate_delay in
+  let extra = if t.jitter > 0.0 then Random.float t.jitter else 0.0 in
+  let earliest = t.last_request_at +. t.rate_delay +. extra in
   if now < earliest then Eio.Time.sleep t.clock (earliest -. now);
   t.last_request_at <- Eio.Time.now t.clock
 
