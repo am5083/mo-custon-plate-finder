@@ -1,0 +1,3 @@
+(executable
+ (name main)
+ (libraries mo_plate_finder cmdliner yojson eio_main))

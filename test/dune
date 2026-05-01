@@ -1,0 +1,5 @@
+(test
+ (name test_mo_plate_finder)
+ (libraries mo_plate_finder alcotest)
+ (deps
+  (glob_files ../samples/*.html)))

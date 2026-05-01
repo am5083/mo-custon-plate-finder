@@ -1,0 +1,14 @@
+(library
+ (name mo_plate_finder)
+ (libraries
+  lambdasoup
+  cohttp-eio
+  eio_main
+  tls-eio
+  ca-certs
+  mirage-crypto-rng-eio
+  uri
+  caqti
+  caqti-driver-sqlite3
+  caqti-eio
+  yojson))

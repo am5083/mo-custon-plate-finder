@@ -1,0 +1,22 @@
+_build/
+*.install
+.merlin
+
+# runtime state
+*.sqlite
+*.sqlite-journal
+*.db
+plate-cache.sqlite
+
+# samples: keep .html (parser fixtures) but cookies/headers are session-specific
+samples/cookies.txt
+samples/*.headers
+
+# editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# opam
+_opam/
