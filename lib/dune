@@ -7,8 +7,9 @@
   tls-eio
   ca-certs
   mirage-crypto-rng-eio
+  mirage-crypto-rng.unix
   uri
   caqti
+  caqti.blocking
   caqti-driver-sqlite3
-  caqti-eio
   yojson))
